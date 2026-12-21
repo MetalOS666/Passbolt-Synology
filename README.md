@@ -99,3 +99,18 @@ Test local simulé / Local simulation: python3 tests/smtp_wizard.py
 - **Julien ARNOULD** — Développement du portage natif de Passbolt sur NAS Synology, intégration DSM et création du paquet SPK.
 - **Julien ARNOULD** — Development of the native Synology NAS port, DSM integration and SPK packaging.
 - **[Passbolt Community Edition](https://github.com/passbolt/passbolt_api)** — Projet d’origine / Upstream project.
+
+
+## Licence / License
+
+Copyright © 2026 Julien ARNOULD — Portage natif pour Synology DSM / Native Synology DSM port
+
+SPDX-License-Identifier: AGPL-3.0-only
+
+Le code original du portage, notamment les scripts de compilation, l’assistant et l’intégration DSM, est distribué sous la [GNU Affero General Public License, version 3 uniquement](LICENSE), sans garantie. Si vous modifiez le logiciel et que des utilisateurs interagissent avec cette version à distance, vous devez leur proposer de manière visible un accès gratuit au code source correspondant, conformément à la section 13.
+
+[Passbolt CE](https://github.com/passbolt/passbolt_api) et les composants tiers conservent leurs licences et mentions d’origine. Cette licence ne confère aucun droit sur les marques ou logos de Passbolt ou de Synology. Ce portage communautaire est indépendant de Passbolt et de Synology.
+
+The original port code, including build scripts, the wizard and DSM integration, is distributed under the [GNU Affero General Public License, version 3 only](LICENSE), without warranty. If you modify the software and users interact with your version remotely over a network, you must prominently offer them access to its Corresponding Source at no charge, as required by section 13.
+
+[Passbolt CE](https://github.com/passbolt/passbolt_api) and third-party components retain their original licenses and notices. This license grants no rights to Passbolt or Synology trademarks or logos. This community port is independent of Passbolt and Synology.
