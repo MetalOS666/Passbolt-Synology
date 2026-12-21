@@ -1,0 +1,44 @@
+#!/bin/sh
+set -eu
+v=${SYNOPKG_PKGVAR:-/var/packages/PassboltNative/var}
+fail() {
+    if [ -n "${SYNOPKG_TEMP_LOGFILE:-}" ]; then
+        printf '%s\n' "$1" > "$SYNOPKG_TEMP_LOGFILE"
+    else
+        printf '%s\n' "$1" >&2
+    fi
+    exit 1
+}
+if [ -f "$v/ready" ] && [ ! -L "$v/ready" ] && [ -s "$v/settings.json" ]; then
+    case "${SYNOPKG_OLD_PKGVER:-}" in
+        5.19.0-0013|5.19.0-0014|5.19.0-0015|5.19.0-0016|5.19.0-0017|5.19.0-0018|5.19.0-0019|5.19.0-0020|5.19.0-0021|5.19.0-0022|5.19.0-0023|5.19.0-0024|5.19.0-0025|5.19.0-0026|5.19.0-0027|5.19.0-0028) exit 0 ;;
+        *) fail 'PB13 - Version incompatible / Unsupported version' ;;
+    esac
+fi
+[ ! -e "$v/ready" ] && [ ! -L "$v/ready" ] || fail 'PB13 - Installation active'
+for name in activation.log resume-jwt.log; do
+    [ ! -e "$v/$name" ] && [ ! -L "$v/$name" ] || fail "PB14A - $name"
+done
+[ ! -L "$v/jwt" ] || fail 'PB14B - JWT symlink'
+if [ -s "$v/settings.json" ]; then
+    for name in settings.json private.asc server.asc fingerprint listen.conf; do
+        [ -f "$v/$name" ] && [ -s "$v/$name" ] && [ ! -L "$v/$name" ] || fail "PB14C - $name"
+    done
+    [ -d "$v/gnupg" ] && [ ! -L "$v/gnupg" ] || fail 'PB14D - GnuPG'
+    [ -d "$v/jwt" ] || fail 'PB14E - JWT'
+    if [ -z "$(ls -A "$v/jwt" 2>/dev/null || echo unreadable)" ]; then
+        [ ! -e "$v/resume.log" ] && grep -Fq 'The JWT private key could not be created.' "$v/install.log" || fail 'PB14F - JWT absent'
+    else
+        for name in jwt.key jwt.pem; do
+            f="$v/jwt/$name"
+            [ -s "$f" ] && [ -f "$f" ] && [ ! -L "$f" ] || fail "PB14G - $name"
+        done
+    fi
+    exit 0
+fi
+for name in settings.json gnupg fingerprint server.asc private.asc listen.conf install.log resume.log; do
+    [ ! -e "$v/$name" ] && [ ! -L "$v/$name" ] || fail "PB14H - $name"
+done
+if [ -d "$v/jwt" ] && [ -n "$(ls -A "$v/jwt" 2>/dev/null || echo unreadable)" ]; then
+    fail 'PB14I - JWT'
+fi

@@ -1,0 +1,509 @@
+[
+  {
+    "step_title": "Langue / Language",
+    "items": [
+      {
+        "type": "singleselect",
+        "desc": "Choisissez la langue de Passbolt / Choose the Passbolt setup language",
+        "subitems": [
+          {
+            "key": "wizard_lang_fr",
+            "desc": "Français",
+            "defaultValue": true
+          },
+          {
+            "key": "wizard_lang_en",
+            "desc": "English",
+            "defaultValue": false
+          }
+        ]
+      },
+      {
+        "type": "singleselect",
+        "desc": "Action",
+        "subitems": [
+          {
+            "key": "wizard_life_auto",
+            "desc": "Installer ou réutiliser les données détectées",
+            "defaultValue": true
+          },
+          {
+            "key": "wizard_life_reuse",
+            "desc": "Réutiliser les données conservées uniquement",
+            "defaultValue": false
+          },
+          {
+            "key": "wizard_life_restore",
+            "desc": "Restaurer la dernière sauvegarde chiffrée",
+            "defaultValue": false
+          }
+        ]
+      },
+      {
+        "type": "description",
+        "desc": "Pour réutiliser ou restaurer, choisissez la ligne correspondante. Seule la restauration exige les deux mots de passe ci-dessous. Elle ne remplace aucune base existante."
+      },
+      {
+        "type": "password",
+        "subitems": [
+          {
+            "key": "wizard_life_root",
+            "desc": "Mot de passe root MariaDB",
+            "validator": {
+              "allowBlank": true
+            }
+          }
+        ]
+      },
+      {
+        "type": "password",
+        "subitems": [
+          {
+            "key": "wizard_life_key",
+            "desc": "Phrase de sauvegarde (16 caractères min.)",
+            "validator": {
+              "allowBlank": true
+            }
+          }
+        ]
+      }
+    ],
+    "deactivate_v2": "{\n        var current = arguments[0], dialog = current.owner;\n        if (current.getComponent(\"wizard_life_reuse\").checked || current.getComponent(\"wizard_life_restore\").checked) {\n            current.nextId = \"applyStep\";\n            return;\n        }\n        var title = current.getComponent(\"wizard_lang_en\").checked ? \"HTTPS access\" : \"Accès HTTPS\";\n        for (var i = 0; i < dialog.customuiIds.length; i++) {\n            var step = dialog.getStep(dialog.customuiIds[i]);\n            if (step.headline === title) current.nextId = step.itemId;\n            if (step.headline === \"Administrateur\" || step.headline === \"Administrator\")\n                step.nextId = dialog.customuiIds[dialog.customuiIds.length-1];\n            if (step.headline === \"SMTP\")\n                step.nextId = \"applyStep\";\n        }\n    }"
+  },
+  {
+    "step_title": "Accès HTTPS",
+    "items": [
+      {
+        "type": "description",
+        "desc": "Exemple https://passbolt.example.org sans chemin. Utilisez le domaine de Passbolt. Le port local correspond à la destination du proxy inversé."
+      },
+      {
+        "type": "textfield",
+        "subitems": [
+          {
+            "key": "wizard_pb_url",
+            "desc": "Adresse HTTPS du NAS Synology",
+            "validator": {
+              "allowBlank": false
+            }
+          }
+        ]
+      },
+      {
+        "type": "textfield",
+        "subitems": [
+          {
+            "key": "wizard_pb_port",
+            "desc": "Port local",
+            "validator": {
+              "allowBlank": false
+            },
+            "defaultValue": "18080"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "step_title": "MariaDB 10",
+    "items": [
+      {
+        "type": "description",
+        "desc": "Reprise JWT : gardez les mêmes valeurs et laissez les deux mots de passe vides. Pour créer la base et le compte, indiquez le mot de passe root de MariaDB. Laissez le mot de passe du compte vide pour le générer. Pour une base vide existante, laissez root vide et renseignez le mot de passe du compte."
+      },
+      {
+        "type": "textfield",
+        "subitems": [
+          {
+            "key": "wizard_pb_database",
+            "desc": "Base (lettres et chiffres)",
+            "validator": {
+              "allowBlank": false
+            },
+            "defaultValue": "passbolt"
+          }
+        ]
+      },
+      {
+        "type": "textfield",
+        "subitems": [
+          {
+            "key": "wizard_pb_user",
+            "desc": "Compte de service",
+            "validator": {
+              "allowBlank": false
+            },
+            "defaultValue": "passbolt"
+          }
+        ]
+      },
+      {
+        "type": "password",
+        "subitems": [
+          {
+            "key": "wizard_pb_dbadminpass",
+            "desc": "Mot de passe root MariaDB (création uniquement)",
+            "validator": {
+              "allowBlank": true
+            }
+          }
+        ]
+      },
+      {
+        "type": "password",
+        "subitems": [
+          {
+            "key": "wizard_pb_password",
+            "desc": "Mot de passe du compte de service",
+            "validator": {
+              "allowBlank": true
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "step_title": "Administrateur",
+    "items": [
+      {
+        "type": "description",
+        "desc": "Le lien d’activation sera enregistré dans le fichier privé var/activation.log. À la page suivante, configurez les e-mails ou choisissez explicitement de les ignorer."
+      },
+      {
+        "type": "textfield",
+        "subitems": [
+          {
+            "key": "wizard_pb_email",
+            "desc": "Courriel",
+            "validator": {
+              "allowBlank": false
+            }
+          }
+        ]
+      },
+      {
+        "type": "textfield",
+        "subitems": [
+          {
+            "key": "wizard_pb_first",
+            "desc": "Prénom",
+            "validator": {
+              "allowBlank": false
+            }
+          }
+        ]
+      },
+      {
+        "type": "textfield",
+        "subitems": [
+          {
+            "key": "wizard_pb_last",
+            "desc": "Nom",
+            "validator": {
+              "allowBlank": false
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "step_title": "HTTPS access",
+    "items": [
+      {
+        "type": "description",
+        "desc": "Example https://passbolt.example.org without a page path. Use the Passbolt address, not the DSM login. The local port is the reverse proxy destination."
+      },
+      {
+        "type": "textfield",
+        "subitems": [
+          {
+            "key": "wizard_en_pb_url",
+            "desc": "Passbolt HTTPS URL",
+            "validator": {
+              "allowBlank": false
+            }
+          }
+        ]
+      },
+      {
+        "type": "textfield",
+        "subitems": [
+          {
+            "key": "wizard_en_pb_port",
+            "desc": "Local port",
+            "validator": {
+              "allowBlank": false
+            },
+            "defaultValue": "18080"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "step_title": "MariaDB 10",
+    "items": [
+      {
+        "type": "description",
+        "desc": "JWT retry: keep original values and leave both passwords blank. To create both, enter the MariaDB root password. Leave the service password blank to generate it. For an existing empty database, leave root blank and enter the service password."
+      },
+      {
+        "type": "textfield",
+        "subitems": [
+          {
+            "key": "wizard_en_pb_database",
+            "desc": "Database (letters and digits)",
+            "validator": {
+              "allowBlank": false
+            },
+            "defaultValue": "passbolt"
+          }
+        ]
+      },
+      {
+        "type": "textfield",
+        "subitems": [
+          {
+            "key": "wizard_en_pb_user",
+            "desc": "Service account",
+            "validator": {
+              "allowBlank": false
+            },
+            "defaultValue": "passbolt"
+          }
+        ]
+      },
+      {
+        "type": "password",
+        "subitems": [
+          {
+            "key": "wizard_en_pb_dbadminpass",
+            "desc": "MariaDB root password (creation only)",
+            "validator": {
+              "allowBlank": true
+            }
+          }
+        ]
+      },
+      {
+        "type": "password",
+        "subitems": [
+          {
+            "key": "wizard_en_pb_password",
+            "desc": "Service password",
+            "validator": {
+              "allowBlank": true
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "step_title": "Administrator",
+    "items": [
+      {
+        "type": "description",
+        "desc": "The activation link will be saved privately in var/activation.log. SMTP is optional on the next page."
+      },
+      {
+        "type": "textfield",
+        "subitems": [
+          {
+            "key": "wizard_en_pb_email",
+            "desc": "Email",
+            "validator": {
+              "allowBlank": false
+            }
+          }
+        ]
+      },
+      {
+        "type": "textfield",
+        "subitems": [
+          {
+            "key": "wizard_en_pb_first",
+            "desc": "First name",
+            "validator": {
+              "allowBlank": false
+            }
+          }
+        ]
+      },
+      {
+        "type": "textfield",
+        "subitems": [
+          {
+            "key": "wizard_en_pb_last",
+            "desc": "Last name",
+            "validator": {
+              "allowBlank": false
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "step_title": "SMTP",
+    "items": [
+      {
+        "type": "singleselect",
+        "desc": "Action",
+        "subitems": [
+          {
+            "key": "wizard_smtp_send",
+            "desc": "Tester et enregistrer si le test réussit",
+            "defaultValue": true
+          },
+          {
+            "key": "wizard_smtp_skip",
+            "desc": "Installer sans SMTP (laisser les champs vides)",
+            "defaultValue": false
+          }
+        ]
+      },
+      {
+        "type": "singleselect",
+        "desc": "Fournisseur",
+        "subitems": [
+          {
+            "key": "wizard_smtp_custom",
+            "desc": "Personnalisé",
+            "defaultValue": true
+          },
+          {
+            "key": "wizard_smtp_gmail",
+            "desc": "Gmail · smtp.gmail.com · 587 STARTTLS",
+            "defaultValue": false
+          },
+          {
+            "key": "wizard_smtp_ovh",
+            "desc": "OVH MX Plan · ssl0.ovh.net · 465 SSL/TLS",
+            "defaultValue": false
+          }
+        ]
+      },
+      {
+        "type": "textfield",
+        "subitems": [
+          {
+            "key": "wizard_smtp_from",
+            "desc": "Adresse d’expédition",
+            "validator": {
+              "allowBlank": true
+            }
+          }
+        ]
+      },
+      {
+        "type": "textfield",
+        "subitems": [
+          {
+            "key": "wizard_smtp_name",
+            "desc": "Nom affiché",
+            "validator": {
+              "allowBlank": true
+            },
+            "defaultValue": "Passbolt"
+          }
+        ]
+      },
+      {
+        "type": "textfield",
+        "subitems": [
+          {
+            "key": "wizard_smtp_user",
+            "desc": "Identifiant (par défaut, adresse d’expédition)",
+            "validator": {
+              "allowBlank": true
+            }
+          }
+        ]
+      },
+      {
+        "type": "password",
+        "subitems": [
+          {
+            "key": "wizard_smtp_password",
+            "desc": "Mot de passe SMTP (Gmail : mot de passe d’application)",
+            "validator": {
+              "allowBlank": true
+            }
+          }
+        ]
+      },
+      {
+        "type": "textfield",
+        "subitems": [
+          {
+            "key": "wizard_smtp_to",
+            "desc": "Test à (par défaut, expéditeur)",
+            "validator": {
+              "allowBlank": true
+            }
+          }
+        ]
+      },
+      {
+        "type": "textfield",
+        "subitems": [
+          {
+            "key": "wizard_smtp_host",
+            "desc": "Serveur personnalisé uniquement",
+            "validator": {
+              "allowBlank": true
+            }
+          }
+        ]
+      },
+      {
+        "type": "textfield",
+        "subitems": [
+          {
+            "key": "wizard_smtp_port",
+            "desc": "Port personnalisé",
+            "validator": {
+              "allowBlank": true
+            },
+            "defaultValue": "587"
+          }
+        ]
+      },
+      {
+        "type": "singleselect",
+        "desc": "Chiffrement personnalisé",
+        "subitems": [
+          {
+            "key": "wizard_smtp_starttls",
+            "desc": "STARTTLS",
+            "defaultValue": true
+          },
+          {
+            "key": "wizard_smtp_ssl",
+            "desc": "SSL/TLS",
+            "defaultValue": false
+          }
+        ]
+      },
+      {
+        "type": "singleselect",
+        "desc": "Authentification",
+        "subitems": [
+          {
+            "key": "wizard_smtp_auth",
+            "desc": "Oui / Yes",
+            "defaultValue": true
+          },
+          {
+            "key": "wizard_smtp_noauth",
+            "desc": "Non / No",
+            "defaultValue": false
+          }
+        ]
+      }
+    ]
+  }
+]

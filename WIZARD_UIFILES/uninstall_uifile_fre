@@ -1,0 +1,80 @@
+[
+  {
+    "step_title": "Désinstaller Passbolt",
+    "items": [
+      {
+        "type": "singleselect",
+        "desc": "Action",
+        "subitems": [
+          {
+            "key": "wizard_life_keep",
+            "desc": "Retirer l’application et conserver les données",
+            "defaultValue": true
+          },
+          {
+            "key": "wizard_life_backup",
+            "desc": "Sauvegarder, vérifier puis supprimer les données",
+            "defaultValue": false
+          },
+          {
+            "key": "wizard_life_purge",
+            "desc": "Supprimer sans nouvelle sauvegarde",
+            "defaultValue": false
+          }
+        ]
+      },
+      {
+        "type": "description",
+        "desc": "Arrêtez Passbolt avant suppression. Les deux derniers choix effacent la base dédiée, le compte SQL et les fichiers privés. Les archives restent dans var/backups. Confirmez par DELETE suivi des noms exacts de la base et du compte, séparés par des espaces."
+      },
+      {
+        "type": "textfield",
+        "subitems": [
+          {
+            "key": "wizard_life_confirm",
+            "desc": "Confirmation de suppression",
+            "validator": {
+              "allowBlank": true
+            }
+          }
+        ]
+      },
+      {
+        "type": "password",
+        "subitems": [
+          {
+            "key": "wizard_life_root",
+            "desc": "Mot de passe root MariaDB",
+            "validator": {
+              "allowBlank": true
+            }
+          }
+        ]
+      },
+      {
+        "type": "password",
+        "subitems": [
+          {
+            "key": "wizard_life_key",
+            "desc": "Phrase de sauvegarde (16 caractères min.)",
+            "validator": {
+              "allowBlank": true
+            }
+          }
+        ]
+      },
+      {
+        "type": "password",
+        "subitems": [
+          {
+            "key": "wizard_life_repeat",
+            "desc": "Répétez la phrase si sauvegarde",
+            "validator": {
+              "allowBlank": true
+            }
+          }
+        ]
+      }
+    ]
+  }
+]

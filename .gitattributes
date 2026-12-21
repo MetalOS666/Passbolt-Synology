@@ -1,0 +1,8 @@
+* text=auto
+*.sh text eol=lf
+scripts/* text eol=lf
+payload/run text eol=lf
+*.py text eol=lf
+*.php text eol=lf
+*.pdf binary
+*.png binary

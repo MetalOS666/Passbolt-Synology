@@ -1,0 +1,118 @@
+#!/bin/sh
+set -eu
+umask 077
+cd "$SYNOPKG_PKGDEST"
+if [ "${SYNOPKG_PKG_STATUS:-}" = INSTALL ]; then
+    v=${SYNOPKG_PKGVAR:-/var/packages/PassboltNative/var}
+    case "${wizard_life_restore:-}" in true|1|yes|on) exec ./run lifecycle restore ;; esac
+    if [ -f "$v/ready" ]; then exec ./run lifecycle reuse; fi
+    case "${wizard_life_reuse:-}" in true|1|yes|on) exec ./run lifecycle reuse ;; esac
+fi
+unset wizard_life_root wizard_life_key wizard_life_repeat
+smtp_error() {
+    case "$1" in
+      91) reason='SMTP géré dans Passbolt / Use Passbolt Administration' ;;
+      92) reason='Test refusé. Vérifiez le serveur et le compte / Test failed. Check host and account' ;;
+      93) reason='Vérifiez le serveur et le port / Check SMTP host and port' ;;
+      94) reason='Vérifiez le mot de passe SMTP / Check SMTP password' ;;
+      95) reason='Stockage ou base inaccessible / Storage or database unavailable' ;;
+      96) reason='Vérifiez les adresses / Check sender and recipient' ;;
+      97) reason='Remplissez SMTP ou choisissez sans envoi / Fill SMTP or choose no mail' ;;
+      98) reason='Champs renseignés. Choisissez Tester ou videz-les / Choose Test or clear fields' ;;
+      99) reason='OAuth2 requis / OAuth2 required' ;;
+      111) reason='Authentification refusée / Authentication rejected' ;;
+      112) reason='Connexion impossible / Check DNS, host and port' ;;
+      113) reason='Certificat ou TLS / Check certificate and TLS' ;;
+      *) reason='Test SMTP impossible / SMTP test failed' ;;
+    esac
+    msg="Passbolt SMTP $1 - $reason"
+    printf '%s\n' "$msg" >&2
+    if [ -n "${SYNOPKG_TEMP_LOGFILE:-}" ]; then printf '%s\n' "$msg" > "$SYNOPKG_TEMP_LOGFILE"; fi
+    exit 1
+}
+enabled() { case "$1" in true|1|yes|on) return 0 ;; *) return 1 ;; esac; }
+smtp_plan() {
+    send_mail=no
+    filled=no
+    if [ -n "${wizard_smtp_from:-}${wizard_smtp_host:-}${wizard_smtp_user:-}${wizard_smtp_password:-}${wizard_smtp_to:-}" ] ||
+       [ "${wizard_smtp_port:-587}" != 587 ] || [ "${wizard_smtp_name:-Passbolt}" != Passbolt ] ||
+       enabled "${wizard_smtp_gmail:-}" || enabled "${wizard_smtp_ovh:-}" ||
+       enabled "${wizard_smtp_ssl:-}" || enabled "${wizard_smtp_noauth:-}"; then filled=yes; fi
+    if enabled "${wizard_keep:-}" || enabled "${wizard_smtp_skip:-}"; then
+        [ "$filled" = no ] || smtp_error 98
+        return 0
+    fi
+    if [ "$filled" = no ]; then
+        if enabled "${wizard_smtp_send:-}"; then smtp_error 97; fi
+        [ "$1" != fresh ] || smtp_error 97
+        return 0
+    fi
+    [ -n "${wizard_smtp_from:-}" ] || smtp_error 96
+    if ! enabled "${wizard_smtp_gmail:-}" && ! enabled "${wizard_smtp_ovh:-}"; then
+        [ -n "${wizard_smtp_host:-}" ] || smtp_error 93
+        export wizard_smtp_custom=true
+    fi
+    if ! enabled "${wizard_smtp_noauth:-}"; then
+        [ -n "${wizard_smtp_password:-}" ] || smtp_error 94
+    fi
+    send_mail=yes
+    export wizard_smtp_send=true
+}
+configure_mail() {
+    [ "$send_mail" = yes ] || return 0
+    ./run smtp-wizard || smtp_error "$?"
+}
+if [ -f "${SYNOPKG_PKGVAR:-/var/packages/PassboltNative/var}/ready" ]; then
+    smtp_plan update
+    configure_mail
+    exit 0
+fi
+case "${wizard_resume_en:-false}" in true|1|on|yes) wizard_lang_en=true ;; esac
+case "${wizard_resume_fr:-false}" in true|1|on|yes) wizard_lang_en=false ;; esac
+case "${wizard_lang_en:-false}" in
+true|1|on|yes)
+    export pb_port="${wizard_en_pb_port:-}"
+    export pb_url="${wizard_en_pb_url:-}"
+    export pb_database="${wizard_en_pb_database:-}"
+    export pb_user="${wizard_en_pb_user:-}"
+    export pb_password="${wizard_en_pb_password:-}"
+    export pb_dbadminpass="${wizard_en_pb_dbadminpass:-}"
+    export pb_email="${wizard_en_pb_email:-}"
+    export pb_first="${wizard_en_pb_first:-}"
+    export pb_last="${wizard_en_pb_last:-}"
+    ;;
+*)
+    export pb_port="${wizard_pb_port:-${pb_port:-}}"
+    export pb_url="${wizard_pb_url:-${pb_url:-}}"
+    export pb_database="${wizard_pb_database:-${pb_database:-}}"
+    export pb_user="${wizard_pb_user:-${pb_user:-}}"
+    export pb_password="${wizard_pb_password:-${pb_password:-}}"
+    export pb_dbadminpass="${wizard_pb_dbadminpass:-${pb_dbadminpass:-}}"
+    export pb_email="${wizard_pb_email:-${pb_email:-}}"
+    export pb_first="${wizard_pb_first:-${pb_first:-}}"
+    export pb_last="${wizard_pb_last:-${pb_last:-}}"
+    ;;
+esac
+unset wizard_en_pb_password wizard_en_pb_dbadminpass
+unset wizard_pb_password wizard_pb_dbadminpass
+fail() {
+    if [ -n "${SYNOPKG_TEMP_LOGFILE:-}" ]; then
+        printf '%s\n' "$1" > "$SYNOPKG_TEMP_LOGFILE"
+    else
+        printf '%s\n' "$1" >&2
+    fi
+    exit 1
+}
+if [ -s "${SYNOPKG_PKGVAR:-/var/packages/PassboltNative/var}/settings.json" ]; then
+    unset pb_password pb_dbadminpass
+    unset wizard_smtp_password
+    exec ./run install
+fi
+[ -n "$pb_url" ] || fail 'PB15A - Adresse HTTPS absente / Missing HTTPS URL'
+if [ ! -s "${SYNOPKG_PKGVAR:-/var/packages/PassboltNative/var}/settings.json" ] && [ -z "$pb_password" ] && [ -z "$pb_dbadminpass" ]; then
+    fail 'PB15B - Création : saisir le mot de passe root MariaDB. / Creation requires the MariaDB root password.'
+fi
+smtp_plan fresh
+(unset wizard_smtp_password; exec ./run install)
+unset pb_password pb_dbadminpass
+configure_mail

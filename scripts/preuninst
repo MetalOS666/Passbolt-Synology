@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+# DSM also calls this hook when replacing package binaries.
+[ "${SYNOPKG_PKG_STATUS:-}" = UNINSTALL ] || exit 0
+yes_value() { case "$1" in true|1|yes|on) return 0 ;; *) return 1 ;; esac; }
+yes_value "${wizard_life_keep:-}" && exit 0
+mode=
+if yes_value "${wizard_life_backup:-}"; then mode=backup; fi
+if yes_value "${wizard_life_purge:-}"; then
+    [ -z "$mode" ] || exit 1
+    mode=purge
+fi
+[ -n "$mode" ] || exit 0
+cd "$SYNOPKG_PKGDEST"
+exec ./run lifecycle "$mode"

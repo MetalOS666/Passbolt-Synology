@@ -1,0 +1,3 @@
+#!/bin/sh
+set -eu
+test -f "${SYNOPKG_PKGVAR:-/var/packages/PassboltNative/var}/ready"

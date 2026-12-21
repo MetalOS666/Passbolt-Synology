@@ -1,0 +1,258 @@
+#!/bin/sh
+set -eu
+umask 077
+T=/var/packages/PassboltNative/target
+V=/var/packages/PassboltNative/var
+admin_secret=${pb_dbadminpass:-}
+service_secret=${pb_password:-}
+unset pb_dbadminpass pb_password
+stage=PB01
+diagnose() {
+    rc=$?
+    if [ "$rc" -ne 0 ]; then
+        if [ "$stage" = PB06-MariaDB ]; then
+            case "$rc" in
+            60) stage='PB06 - Adresse Passbolt / Passbolt URL (https://passbolt.example.org)' ;;
+            61) stage='PB06 - Port local (1024-65535)' ;;
+            62) stage='PB06 - Port MariaDB (1024-65535)' ;;
+            63) stage='PB06 - Base / Database' ;;
+            64) stage='PB06 - Compte de service / Service user (pas root)' ;;
+            65) stage='PB06 - Email' ;;
+            66) stage='PB06 - Prénom / First name' ;;
+            67) stage='PB06 - Nom / Last name' ;;
+            68) stage='PB06 - Ports identiques / Same ports' ;;
+            69) stage='PB06 - Dossier inaccessible / Directory' ;;
+            70) stage='PB06 - JWT existant / Existing JWT' ;;
+            71) stage='PB06 - Écriture / Write' ;;
+            72) stage='PB06 - JSON' ;;
+            73) stage='PB06 - PHP' ;;
+            74) stage='PB06 - SQL quote' ;;
+            esac
+        fi
+        if [ "$stage" = PB18 ]; then
+            case "$rc" in
+            101) stage='PB18 - Confirmation incorrecte / Check confirmation' ;;
+            102) stage='PB18 - Phrase secrète / Check passphrase' ;;
+            103) stage='PB18 - Archive ou phrase incorrecte / Check archive and passphrase' ;;
+            104) stage='PB18 - Configuration incomplète / Incomplete settings' ;;
+            105) stage='PB18 - MariaDB' ;;
+            106) stage='PB18 - Base non dédiée ou incompatible / Shared or unsupported database' ;;
+            107) stage='PB18 - Arrêtez Passbolt et les connexions SQL / Stop Passbolt and SQL clients' ;;
+            108) stage='PB18 - Stockage / Storage' ;;
+            109) stage='PB18 - GnuPG' ;;
+            110) stage='PB18 - Archive absente ou données existantes / Missing backup or existing data' ;;
+            esac
+        fi
+        msg="Passbolt $stage (code $rc)"
+        echo "$msg" >&2
+        if [ -n "${SYNOPKG_TEMP_LOGFILE:-}" ]; then
+            echo "$msg" > "$SYNOPKG_TEMP_LOGFILE" || :
+        fi
+        logger -t PassboltNative "$msg" || :
+    fi
+    exit "$rc"
+}
+case "$1" in install|start|gmail|lifecycle) trap diagnose EXIT ;; esac
+cd "$T/app"
+export HOME="$V" GNUPGHOME="$V/gnupg" PATH="$T/bin:/usr/bin:/bin"
+export OPENSSL_CONF="$T/openssl.cnf"
+export PHPRC="$T/php.ini" PHP_INI_SCAN_DIR="$T/ini"
+export PHP_FCGI_CHILDREN=0
+cake() { php bin/cake.php passbolt "$@"; }
+alive() {
+    [ -s "$V/$1.pid" ] || return 1
+    pid=$(cat "$V/$1.pid")
+    case "$pid" in ''|*[!0-9]*) return 1;; esac
+    [ "$pid" -gt 1 ] && [ "/proc/$pid/exe" -ef "$T/bin/$1" ]
+}
+stop() {
+    rm -f "$V/mail-worker.id"
+    for name in nginx php-fpm; do
+        if alive "$name"; then kill -QUIT "$pid"; fi
+    done
+    gpgconf --kill gpg-agent || true
+}
+case "$1" in
+lifecycle)
+    stage=PB18
+    case "${2:-}" in
+    purge|backup)
+        [ "${SYNOPKG_PKG_STATUS:-}" = UNINSTALL ] || exit 101
+        for n in 1 2 3 4 5; do
+            if ! alive nginx && ! alive php-fpm && [ ! -e "$V/mail-worker.id" ]; then break; fi
+            sleep 1
+        done
+        if alive nginx || alive php-fpm || [ -e "$V/mail-worker.id" ]; then exit 107; fi
+        ;;
+    restore|reuse) [ "${SYNOPKG_PKG_STATUS:-}" = INSTALL ] || exit 101 ;;
+    *) exit 101 ;;
+    esac
+    php -d display_errors=0 -d log_errors=0 "$T/lifecycle.php" "$2"
+    ;;
+smtp-wizard)
+    [ -f "$V/ready" ]
+    exec php -d display_errors=0 "$T/smtp.php" wizard
+    ;;
+posteo-config)
+    [ -t 0 ] && [ -f "$V/ready" ] || exit 1
+    printf 'Adresse principale Posteo : '
+    IFS= read -r wizard_smtp_from
+    [ -n "$wizard_smtp_from" ] || exit 96
+    printf 'Envoyer un test à cette adresse et activer la file en cas de succès ? [o/N] '
+    IFS= read -r answer
+    case "$answer" in o|O) ;; *) exit 0 ;; esac
+    saved=$(stty -g)
+    trap 'stty "$saved"' EXIT
+    trap 'exit 1' HUP INT TERM
+    stty -echo
+    printf 'Mot de passe Posteo (masqué) : '
+    IFS= read -r wizard_smtp_password
+    stty "$saved"
+    trap - EXIT INT TERM HUP
+    printf '\n'
+    export wizard_smtp_from wizard_smtp_password wizard_smtp_custom=true wizard_smtp_send=true
+    export wizard_smtp_host=posteo.de wizard_smtp_port=587 wizard_smtp_ssl=false wizard_smtp_noauth=false
+    export wizard_smtp_to="$wizard_smtp_from" wizard_smtp_user="$wizard_smtp_from"
+    rc=0
+    php -d display_errors=0 "$T/smtp.php" wizard || rc=$?
+    printf 'Code SMTP : %s\n' "$rc"
+    exit "$rc"
+    ;;
+gmail-config)
+    [ -t 0 ] && [ -f "$V/ready" ] || exit 1
+    printf 'Adresse Gmail : '
+    IFS= read -r gmail_address
+    saved=$(stty -g)
+    trap 'stty "$saved"' EXIT
+    trap 'exit 1' HUP INT TERM
+    stty -echo
+    printf 'Mot de passe application Google (masqué) : '
+    IFS= read -r gmail_secret
+    stty "$saved"
+    trap - EXIT INT TERM HUP
+    printf '\n'
+    export gmail_address gmail_secret
+    exec "$T/run" gmail
+    ;;
+gmail)
+    stage=PB16-Gmail
+    [ -f "$V/ready" ]
+    php "$T/gmail.php" || {
+        rc=$?
+        case "$rc" in
+            93) stage='PB16 - Format adresse / Invalid address' ;;
+            94) stage='PB16 - Mot de passe application / App password format' ;;
+            96) stage='PB16 - Adresse vide / Missing address' ;;
+            97) stage='PB16 - Domaine Gmail requis / Gmail domain required' ;;
+            98) stage='PB16 - Mot de passe absent / Missing app password' ;;
+        esac
+        exit "$rc"
+    }
+    rm -f "$V/mail-enabled" "$V/gmail-status"
+    echo "Gmail enregistré / Gmail saved"
+    ;;
+mail-test)
+    if [ -f "$V/gmail-status" ]; then cat "$V/gmail-status"; exit 1; fi
+    [ -s "$V/gmail.json" ] || { echo "Gmail non configuré / Run gmail-config"; exit 1; }
+    recipient=$(php -r 'echo json_decode(file_get_contents(getenv("HOME")."/gmail.json"),true)["email"];')
+    if cake send_test_email -r "$recipient" >/dev/null 2>&1; then
+        echo "Test SMTP accepté / SMTP test accepted"
+        touch "$V/mail-enabled"
+    else
+        echo "Échec SMTP / SMTP failed"
+        exit 1
+    fi
+    ;;
+worker)
+    echo "$$" > "$V/mail-worker.id"
+    while [ "$(cat "$V/mail-worker.id" 2>/dev/null)" = "$$" ]; do
+        if [ -s "$V/smtp.json" ] || { [ -f "$V/mail-enabled" ] && [ -s "$V/gmail.json" ]; } || php "$T/smtp.php" configured; then
+            cake email_digest send >/dev/null 2>&1 || logger -t PassboltNative 'PB17 email_digest failed'
+        fi
+        sleep 60
+    done
+    ;;
+install)
+    [ "$(id -u)" != 0 ]
+    stage=PB02-storage
+    [ -w "$V" ]
+    if [ -f "$V/settings.json" ]; then
+        stage=PB09-reprise
+        unset admin_secret service_secret
+        [ ! -e "$V/ready" ] && [ ! -e "$V/activation.log" ] || exit 80
+        if [ -s "$V/jwt/jwt.key" ] && [ -s "$V/jwt/jwt.pem" ]; then
+            logfile="$V/resume-jwt.log"
+            [ -s "$V/jwt/jwt.key" ] && [ -s "$V/jwt/jwt.pem" ] || exit 84
+        else
+            [ ! -e "$V/resume.log" ] || exit 80
+            grep -Fq 'The JWT private key could not be created.' "$V/install.log"
+            logfile="$V/resume.log"
+        fi
+        [ ! -e "$logfile" ] && [ ! -L "$logfile" ] || exit 80
+        for name in fingerprint private.asc server.asc listen.conf; do
+            [ -s "$V/$name" ] || exit 80
+        done
+        php "$T/resume.php"
+    else
+    stage=PB03-existing-settings
+    [ ! -e "$V/settings.json" ]
+    stage=PB04-PHP
+    "$T/bin/php" -n -v >/dev/null
+    stage=PB05-modules
+    php -r 'foreach (["pdo_mysql","gnupg","intl","mbstring","openssl","posix","dom","curl"] as $m) if (!extension_loaded($m)) exit(10);'
+    stage=PB06-MariaDB
+    pb_dbadminpass="$admin_secret" pb_password="$service_secret" php "$T/setup.php"
+    unset admin_secret service_secret
+    stage=PB07-GPG-agent
+    mkdir -m 700 "$GNUPGHOME"
+    printf 'agent-program %s/bin/gpg-agent\n' "$T" > "$GNUPGHOME/gpg.conf"
+    stage=PB08-GPG-key
+    gpg --batch --pinentry-mode loopback --passphrase '' --quick-generate-key "Passbolt <$pb_email>" rsa3072 sign,cert 0
+    fp=$(gpg --with-colons --list-secret-keys | awk -F: '/^fpr:/{print $10;exit}')
+    [ -n "$fp" ]
+    gpg --batch --pinentry-mode loopback --passphrase '' --quick-add-key "$fp" rsa3072 encr 0
+    echo "$fp" > "$V/fingerprint"
+    gpg --armor --export "$fp" > "$V/server.asc"
+    gpg --armor --export-secret-keys "$fp" > "$V/private.asc"
+    logfile="$V/install.log"
+    fi
+    stage=PB09-OpenSSL
+    php -r '$k=openssl_pkey_new(["config"=>getenv("OPENSSL_CONF"),"private_key_type"=>OPENSSL_KEYTYPE_RSA,"private_key_bits"=>2048]); if (!$k || !openssl_pkey_export($k,$pem)) exit(86);'
+    stage=PB09-JWT
+    [ -d "$V/jwt" ] && [ ! -L "$V/jwt" ] || exit 84
+    if [ -z "$(ls -A "$V/jwt" 2>/dev/null || echo unreadable)" ]; then
+        cake create_jwt_keys </dev/null > "$logfile" 2>&1
+    fi
+    for key in "$V/jwt/jwt.key" "$V/jwt/jwt.pem"; do
+        [ -f "$key" ] && [ -s "$key" ] && [ ! -L "$key" ] || exit 84
+        chmod 400 "$key"
+    done
+    chmod 500 "$V/jwt"
+    [ ! -w "$V/jwt" ] || exit 92
+    stage=PB09-Passbolt
+    cake install --no-admin </dev/null >> "$logfile" 2>&1
+    stage=PB10-admin
+    cake register_user -u "$pb_email" -f "$pb_first" -l "$pb_last" -r admin > "$V/activation.log"
+    touch "$V/ready"
+    ;;
+start)
+    [ -f "$V/ready" ]
+    if alive nginx && alive php-fpm; then exit 0; fi
+    if alive nginx || alive php-fpm; then exit 1; fi
+    php "$T/site.php" >/dev/null 2>&1 || :
+    stage=PB11-FPM
+    [ ! -L "$V/sessions" ] || exit 1
+    mkdir -p "$V/sessions"
+    chmod 700 "$V/sessions"
+    [ -w "$V/sessions" ] || exit 1
+    php-fpm -D -y "$T/fpm.conf"
+    stage=PB12-Nginx
+    if ! nginx -e "$V/error.log" -p "$V/" -c "$T/nginx.conf"; then stop; exit 1; fi
+    "$T/run" worker </dev/null >/dev/null 2>&1 &
+    ;;
+stop) stop ;;
+status) alive nginx && alive php-fpm || exit 3 ;;
+healthcheck) cake healthcheck ;;
+mail) cake email_digest send ;;
+*) exit 1 ;;
+esac

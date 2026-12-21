@@ -1,0 +1,80 @@
+[
+  {
+    "step_title": "Uninstall Passbolt",
+    "items": [
+      {
+        "type": "singleselect",
+        "desc": "Action",
+        "subitems": [
+          {
+            "key": "wizard_life_keep",
+            "desc": "Remove app and keep data",
+            "defaultValue": true
+          },
+          {
+            "key": "wizard_life_backup",
+            "desc": "Back up, verify and delete data",
+            "defaultValue": false
+          },
+          {
+            "key": "wizard_life_purge",
+            "desc": "Delete without a new backup",
+            "defaultValue": false
+          }
+        ]
+      },
+      {
+        "type": "description",
+        "desc": "Stop Passbolt before deletion. The last two choices erase the dedicated database, SQL account and private files. Archives remain in var/backups. Type DELETE followed by the exact database and account names, separated by spaces."
+      },
+      {
+        "type": "textfield",
+        "subitems": [
+          {
+            "key": "wizard_life_confirm",
+            "desc": "Deletion confirmation",
+            "validator": {
+              "allowBlank": true
+            }
+          }
+        ]
+      },
+      {
+        "type": "password",
+        "subitems": [
+          {
+            "key": "wizard_life_root",
+            "desc": "MariaDB root password",
+            "validator": {
+              "allowBlank": true
+            }
+          }
+        ]
+      },
+      {
+        "type": "password",
+        "subitems": [
+          {
+            "key": "wizard_life_key",
+            "desc": "Backup passphrase (min. 16 characters)",
+            "validator": {
+              "allowBlank": true
+            }
+          }
+        ]
+      },
+      {
+        "type": "password",
+        "subitems": [
+          {
+            "key": "wizard_life_repeat",
+            "desc": "Repeat passphrase for backup",
+            "validator": {
+              "allowBlank": true
+            }
+          }
+        ]
+      }
+    ]
+  }
+]
